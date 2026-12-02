@@ -71,19 +71,30 @@ describe('dev CSS cache integration', () => {
     })
     servers.push(server)
     cssWatchCleanups.push(registerDevCssWatch(server, config))
+    const watcherEvents: Array<{ event: string; file: string }> = []
+    const captureWatcherEvent = (event: string, file: string): void => {
+      watcherEvents.push({ event, file })
+    }
+    server.watcher.on('all', captureWatcherEvent)
     const watcherReady = new Promise<void>((resolve) => server.watcher.once('ready', resolve))
     await server.listen()
     await watcherReady
 
     fs.writeFileSync(templateFile, 'export default () => <div className="h-[319px]" />\n', 'utf-8')
 
-    await vi.waitFor(
-      () => {
-        const updatedCss = fs.readFileSync(cssPath, 'utf-8')
-        expect(updatedCss).toContain('319px')
-        expect(updatedCss).not.toContain('137px')
-      },
-      { timeout: 30_000, interval: 100 }
-    )
+    try {
+      await vi.waitFor(
+        () => {
+          const updatedCss = fs.readFileSync(cssPath, 'utf-8')
+          expect(updatedCss).toContain('319px')
+          expect(updatedCss).not.toContain('137px')
+        },
+        { timeout: 30_000, interval: 100 }
+      )
+    } catch (error) {
+      throw new Error(`CSS cache did not rebuild; watcher events: ${JSON.stringify(watcherEvents)}`, { cause: error })
+    } finally {
+      server.watcher.off('all', captureWatcherEvent)
+    }
   }, 40_000)
 })
