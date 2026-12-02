@@ -12,7 +12,7 @@ import { discoverTemplateRoutes, ensureConventions } from '../conventions/regist
 import { tailwindCssAlias, tailwindSourceScopePlugin } from '../tailwind'
 import type { DevServerHandle, ResolvedKtrConfig } from '../types'
 import { clearScreen, printStartupDetail } from './banner'
-import { ensureDevCss } from './css-watch'
+import { ensureDevCss, registerDevCssWatch } from './css-watch'
 import { registerDataWatch } from './data-watch'
 import { registerMockApi } from './mock-api'
 import { registerPanelMiddleware } from './panel-middleware'
@@ -126,6 +126,8 @@ export const createDevServer = async (config: ResolvedKtrConfig): Promise<DevSer
   const server = await createServer(mergeConfig(baseConfig, await resolveKtrViteConfig(config, 'serve', 'development')))
 
   registerMockApi(server, config)
+  // 模板源码和 CSS 入口变更时重建 SSR 缓存；关闭服务前清理监听并等待当前构建完成。
+  const closeCssWatch = registerDevCssWatch(server, config)
   // 监听 mock 数据文件变更，通过 WebSocket 推送面板自动刷新。
   registerDataWatch(server, config)
   registerSandboxMiddleware(server)
@@ -161,6 +163,12 @@ export const createDevServer = async (config: ResolvedKtrConfig): Promise<DevSer
 
   return {
     url,
-    close: () => server.close()
+    close: async () => {
+      try {
+        await closeCssWatch()
+      } finally {
+        await server.close()
+      }
+    }
   }
 }
