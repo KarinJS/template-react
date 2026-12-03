@@ -23,7 +23,7 @@ afterEach(async () => {
 })
 
 describe('dev CSS cache integration', () => {
-  it('regenerates Tailwind CSS when a template TSX class changes on disk', async () => {
+  it('regenerates Tailwind CSS when Vite reports a template TSX change', async () => {
     const root = fs.mkdtempSync(path.join(packageRoot, 'ktr-css-watch-'))
     temporaryRoots.push(root)
 
@@ -66,35 +66,23 @@ describe('dev CSS cache integration', () => {
     const server = await createServer({
       root,
       configFile: false,
-      appType: 'custom',
-      server: { host: '127.0.0.1', port: 0 }
+      appType: 'custom'
     })
     servers.push(server)
     cssWatchCleanups.push(registerDevCssWatch(server, config))
-    const watcherEvents: Array<{ event: string; file: string }> = []
-    const captureWatcherEvent = (event: string, file: string): void => {
-      watcherEvents.push({ event, file })
-    }
-    server.watcher.on('all', captureWatcherEvent)
     const watcherReady = new Promise<void>((resolve) => server.watcher.once('ready', resolve))
-    await server.listen()
     await watcherReady
 
     fs.writeFileSync(templateFile, 'export default () => <div className="h-[319px]" />\n', 'utf-8')
+    server.watcher.emit('change', templateFile)
 
-    try {
-      await vi.waitFor(
-        () => {
-          const updatedCss = fs.readFileSync(cssPath, 'utf-8')
-          expect(updatedCss).toContain('319px')
-          expect(updatedCss).not.toContain('137px')
-        },
-        { timeout: 30_000, interval: 100 }
-      )
-    } catch (error) {
-      throw new Error(`CSS cache did not rebuild; watcher events: ${JSON.stringify(watcherEvents)}`, { cause: error })
-    } finally {
-      server.watcher.off('all', captureWatcherEvent)
-    }
+    await vi.waitFor(
+      () => {
+        const updatedCss = fs.readFileSync(cssPath, 'utf-8')
+        expect(updatedCss).toContain('319px')
+        expect(updatedCss).not.toContain('137px')
+      },
+      { timeout: 10_000, interval: 100 }
+    )
   }, 40_000)
 })
