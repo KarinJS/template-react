@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/KarinJS/template-react/compare/template-react-v0.2.0...template-react-v0.2.1) (2026-12-03)
+
+
+### 🐛 修复
+
+* **dev:** rebuild cached Tailwind CSS on template changes ([4fe0a6f](https://github.com/KarinJS/template-react/commit/4fe0a6feb15599d8ead109faf3e71cc459f2706c))
+
 ## [0.2.0](https://github.com/KarinJS/template-react/compare/template-react-v0.1.2...template-react-v0.2.0) (2026-09-16)
 
 
